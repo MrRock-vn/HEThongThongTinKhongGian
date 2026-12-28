@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Lưới Điện Trung Thế Tỉnh Bắc Ninh – Phiên Bản Mở Rộng</title>
+
+  <!-- Leaflet Core & MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="css/app.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-badge">EVN / GIS</span>
+      <div>
+        <h1>Bản Đồ WebGIS Lưới Điện Trung Thế Tỉnh Bắc Ninh</h1>
+        <p>Chủ đề 37 – Nhóm D18CNPM2 (Phiên bản mở rộng từ dữ liệu QGIS2Web)</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="dataModeBadge" class="status-pill demo">Đang tải dữ liệu...</span>
+      <button id="btnResetView" class="btn-outline" title="Về toàn cảnh tỉnh Bắc Ninh">Toàn tỉnh</button>
+      <button id="btnToggleSidebar" class="btn-primary">
+        <span class="label-desktop">Ẩn/Hiện Bảng Điều Khiển</span>
+        <span class="label-mobile">Bộ lọc &amp; Lớp</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Layout -->
+  <div class="workspace">
+    <div id="sidebarBackdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+    <!-- Left Control & Dashboard Sidebar (TV3 & TV4) -->
+    <aside id="sidebar" class="sidebar">
+      <!-- KPI Summary Cards (TV4) -->
+      <section class="panel-section">
+        <h2 class="section-title">Tổng quan lưới điện hiển thị</h2>
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Tổng chiều dài dây</span>
+            <strong id="kpiLineKm" class="kpi-value">0.0 km</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">TBA Trung thế / Phân phối</span>
+            <strong id="kpiSubstationCount" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Cột điện trung thế</span>
+            <strong id="kpiPoleCount" class="kpi-value">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Phân vùng / Đội QLĐL</span>
+            <strong id="kpiZoneCount" class="kpi-value">0</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Search & Multi-criteria Filter (TV3) -->
+      <section class="panel-section">
+        <h2 class="section-title">Tra cứu & Bộ lọc thông minh</h2>
+        <div class="form-group">
+          <label for="searchInput">Tìm nhanh Số hiệu / Tên TBA / Cột / Tuyến dây</label>
+          <div class="search-row">
+            <input id="searchInput" type="text" placeholder="VD: TBA473, TG Hương Mạc, COT373, Kinh Bắc..." />
+            <button id="btnSearch" class="btn-primary">Tìm</button>
+          </div>
+          <ul id="searchResults" class="search-results"></ul>
+        </div>
+
+        <div class="filter-row">
+          <div class="form-group">
+            <label for="filterVoltage">Cấp điện áp</label>
+            <select id="filterVoltage">
+              <option value="ALL">Tất cả cấp điện áp</option>
+              <option value="35">35kV (35/6kV)</option>
+              <option value="22">22kV (22/0.4kV)</option>
+              <option value="6_10">6kV – 10kV</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="filterLineType">Loại cáp trung thế</label>
+            <select id="filterLineType">
+              <option value="ALL">Nổi & Ngầm</option>
+              <option value="NOI">Đường dây nổi</option>
+              <option value="NGAM">Cáp ngầm / Chìm</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="btnResetFilters" class="btn-secondary full-width">Đặt lại bộ lọc</button>
+      </section>
+
+      <!-- Layer Visibility Toggles (Đủ 8 lớp thực tế xuất từ QGIS2Web) -->
+      <section class="panel-section">
+        <h2 class="section-title">Bật / Tắt 8 lớp chuyên đề</h2>
+        <div class="layer-toggles">
+          <label class="toggle-item">
+            <input type="checkbox" id="chkSubstationsMV" checked />
+            <span class="legend-dot substation-mv"></span>
+            <span class="toggle-label-text">TBA Trung thế</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkSubstationsDist" checked />
+            <span class="legend-dot substation"></span>
+            <span class="toggle-label-text">TBA Phân phối (Cluster)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkPoles" checked />
+            <span class="legend-dot pole"></span>
+            <span class="toggle-label-text">Cột điện trung thế (Zoom &ge; 14)</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkLinesOverhead" checked />
+            <span class="legend-line solid-22"></span>
+            <span class="toggle-label-text">Đường dây trung thế nổi</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkLinesUnderground" checked />
+            <span class="legend-line dashed"></span>
+            <span class="toggle-label-text">Đường dây trung thế ngầm</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkPowerOffices" checked />
+            <span class="legend-dot office"></span>
+            <span class="toggle-label-text">Đơn vị quản lý điện lực</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkPowerZones" checked />
+            <span class="legend-box zone"></span>
+            <span class="toggle-label-text">Phân vùng quản lý điện Bắc Ninh</span>
+          </label>
+          <label class="toggle-item">
+            <input type="checkbox" id="chkAdminBoundary" checked />
+            <span class="legend-box boundary"></span>
+            <span class="toggle-label-text">Địa phận phường xã Bắc Ninh</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Statistical Chart (TV4) -->
+      <section class="panel-section">
+        <h2 class="section-title">Thống kê chiều dài dây trung thế (km)</h2>
+        <div class="chart-box">
+          <canvas id="gridChart" height="190"></canvas>
+        </div>
+      </section>
+    </aside>
+
+    <!-- Map Canvas -->
+    <main class="map-wrapper">
+      <div id="map"></div>
+      <div id="zoomScaleHint" class="map-floating-hint">
+        Mức phóng hiện tại: <strong id="lblZoomLevel">11</strong> — Phóng to (&ge; 14) để hiển thị chi tiết 1.930 cột điện
+      </div>
+    </main>
+  </div>
+
+  <!-- External Libraries: Leaflet, MarkerCluster & Chart.js -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+
+  <!-- 8 FILE DỮ LIỆU THỰC TẾ BẮC NINH XUẤT TỪ QGIS2WEB -->
+  <script src="data/aphnphngx_1.js"></script>
+  <script src="data/PhnvngqunlinBcNinh_2.js"></script>
+  <script src="data/nvqunlinlcBcNinh_3.js"></script>
+  <script src="data/ngdytrungthngm_4.js"></script>
+  <script src="data/ngdytrungthni_5.js"></script>
+  <script src="data/Ctintrungth_6.js"></script>
+  <script src="data/Trmbinpphnphi_7.js"></script>
+  <script src="data/Trmbinptrungth_8.js"></script>
+
+  <!-- Application Modules -->
+  <script src="js/config.js"></script>
+  <script src="js/dashboard-stats.js"></script>
+  <script src="js/map-init.js"></script>
+  <script src="js/filter-search.js"></script>
+</body>
+</html>
